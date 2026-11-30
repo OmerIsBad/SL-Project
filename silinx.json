@@ -5,11 +5,11 @@
     "family": "spartan3e",
     "part": "xc3s250e",
     "package": "cp132",
-    "speed": "-5"
+    "speed": "-4"
   },
-  "board": null,
+  "board": "basys2",
   "top": "main",
-  "simTop": "tb01_main",
+  "simTop": "tb_access_module",
   "files": [
     {
       "path": "control.vhd",
@@ -27,19 +27,24 @@
       "role": "design"
     },
     {
-      "path": "main.vhd",
-      "lang": "vhdl",
-      "role": "design"
-    },
-    {
-      "path": "access_module.vhd",
-      "lang": "vhdl",
-      "role": "design"
-    },
-    {
       "path": "tb01_main.vhd",
       "lang": "vhdl",
       "role": "sim"
+    },
+    {
+      "path": "src/access_module.vhd",
+      "lang": "vhdl",
+      "role": "design"
+    },
+    {
+      "path": "sim/tb_access_module.vhd",
+      "lang": "vhdl",
+      "role": "sim"
+    },
+    {
+      "path": "src/main.vhd",
+      "lang": "vhdl",
+      "role": "design"
     }
   ],
   "constraints": "pins.ucf",
@@ -48,5 +53,11 @@
     "optMode": "Speed",
     "optLevel": 1,
     "startupClk": "Cclk"
-  }
+  },
+  "excluded": [
+    "access_module.sch.json",
+    "main.sch.json"
+  ],
+  "preferredLanguage": "vhdl",
+  "synthTool": "silinx"
 }
