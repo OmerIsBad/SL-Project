@@ -9,7 +9,7 @@
   },
   "board": "basys2",
   "top": "main",
-  "simTop": "tb_access_module",
+  "simTop": "tb_data",
   "files": [
     {
       "path": "control.vhd",
@@ -45,6 +45,11 @@
       "path": "src/main.vhd",
       "lang": "vhdl",
       "role": "design"
+    },
+    {
+      "path": "sim/tb_data.vhd",
+      "lang": "vhdl",
+      "role": "sim"
     }
   ],
   "constraints": "pins.ucf",

@@ -3,6 +3,7 @@ use IEEE.STD_LOGIC_1164.ALL;
 
 -- Entity declaration: top-level module
 entity main is
+  
 Port (
 	clk : in std_logic;											-- Clock signal
 	rst : in std_logic;											-- Reset signal
