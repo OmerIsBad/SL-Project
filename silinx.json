@@ -1,5 +1,5 @@
 {
-  "name": "SL_Project_1",
+  "name": "SL-Project",
   "version": 1,
   "device": {
     "family": "spartan3e",
@@ -9,7 +9,7 @@
   },
   "board": "basys2",
   "top": "main",
-  "simTop": "tb_data",
+  "simTop": "tb_main_1",
   "files": [
     {
       "path": "control.vhd",
@@ -48,6 +48,11 @@
     },
     {
       "path": "sim/tb_data.vhd",
+      "lang": "vhdl",
+      "role": "sim"
+    },
+    {
+      "path": "sim/tb_main_1.vhd",
       "lang": "vhdl",
       "role": "sim"
     }
