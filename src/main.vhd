@@ -5,8 +5,9 @@ use IEEE.STD_LOGIC_1164.ALL;
 entity main is
 
 Port (
-    clk : in std_logic;                 -- Clock signal
-    rst : in std_logic;                 -- Reset signal
+    clk : in std_logic;       -- Manual clock from BTN2
+    clk_2 : in std_logic;     -- NEW: 50 MHz oscillator from MCLK
+    rst : in std_logic;
     code_in : in std_logic;
     bit_ready : in std_logic;
     exec : in std_logic;                -- Execution signal
@@ -37,7 +38,11 @@ architecture Behavioral of main is
 
     -- Internal signals connecting the access, control,
     -- data and display modules
-    signal s_bit_ready, s_code_ok, s_arith,
+    -- signal s_bit_ready, s_code_ok, s_arith,
+    --        s_clear_c, s_load_c, s_copy_c,
+    --        s_sel_copy_of_C, s_rst_counter,
+    --        s_inc_counter, s_equal, s_ready : std_logic;
+    signal s_code_ok, s_arith,
            s_clear_c, s_load_c, s_copy_c,
            s_sel_copy_of_C, s_rst_counter,
            s_inc_counter, s_equal, s_ready : std_logic;
@@ -162,14 +167,14 @@ architecture Behavioral of main is
 begin
 
     -- Generates the bit_ready signal synchronised to clk
-    s_bit_ready <= bit_ready when rising_edge(clk);
+    -- s_bit_ready <= bit_ready when rising_edge(clk);
 
 
     -- Access module instantiation
     Inst_access_module: access_module PORT MAP(
         rst => rst,
         code_in => code_in,
-        bit_ready => s_bit_ready,
+        bit_ready => bit_ready,
         code_ok => s_code_ok
     );
 
@@ -242,7 +247,7 @@ begin
 
     -- 7-segment display instantiation
     Inst_disp_basys2SL: disp_basys2SL PORT MAP(
-        clk => clk,
+        clk => clk_2,  -- NEW: 50 MHz clock for display refresh
         dig3 => s_C(7 downto 4),
         dig2 => s_C(3 downto 0),
         dig1 => s_ready_disp,
