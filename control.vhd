@@ -168,7 +168,7 @@ begin
             if equal = '1' then
                 next_state <= DONE;
             else
-                next_state <= MUL3;
+                next_state <= MUL4;
             end if;
 
 
