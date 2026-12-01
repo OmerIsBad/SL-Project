@@ -66,7 +66,6 @@ begin
 
     ----------------------------------------------------------------
     -- CALCULATOR CLOCK
-    -- CLK is the manual calculator clock in the actual design.
     ----------------------------------------------------------------
 
     clk_gen : process
@@ -84,8 +83,7 @@ begin
 
 
     ----------------------------------------------------------------
-    -- DISPLAY CLOCK
-    -- CLK_2 represents the 50 MHz oscillator.
+    -- DISPLAY CLOCK (50 MHz)
     ----------------------------------------------------------------
 
     clk2_gen : process
@@ -123,8 +121,7 @@ begin
 
 
         ------------------------------------------------------------
-        -- Send one access-code bit.
-        -- BIT_READY directly clocks the access detector.
+        -- Send one access-code bit
         ------------------------------------------------------------
 
         procedure send_bit(b : std_logic) is
@@ -141,9 +138,7 @@ begin
 
 
         ------------------------------------------------------------
-        -- Reset the system.
-        -- BIT_READY is also pulsed while reset is active so that
-        -- the access detector receives a reset clock edge.
+        -- Reset the system
         ------------------------------------------------------------
 
         procedure reset_system is
@@ -166,7 +161,7 @@ begin
 
 
         ------------------------------------------------------------
-        -- Verify the accumulator result.
+        -- Verify the accumulator result
         ------------------------------------------------------------
 
         procedure check_c(
@@ -197,9 +192,7 @@ begin
 
         ------------------------------------------------------------
         -- Execute simple operations:
-        -- LOAD, ADD, SUBTRACT and NOR.
-        --
-        -- IDLE2 -> START -> operation -> DONE
+        -- LOAD, ADD, SUBTRACT and NOR
         ------------------------------------------------------------
 
         procedure run_simple(
@@ -209,13 +202,13 @@ begin
             test_name : string
         ) is
         begin
-
             wait until falling_edge(clk);
 
             oper <= operation;
             a <= operand_a;
             exec <= '1';
 
+            -- IDLE2 -> START -> operation -> DONE
             for i in 1 to 3 loop
                 tick;
             end loop;
@@ -227,20 +220,15 @@ begin
             exec <= '0';
 
             tick;
-
         end procedure;
 
 
         ------------------------------------------------------------
-        -- Execute multiplication.
+        -- Execute multiplication
         --
-        -- For A = 0:
-        --   IDLE2 -> START -> MUL1 -> MUL2 -> DONE
-        --   Total = 4 cycles.
-        --
-        -- For A > 0:
-        --   Five initial cycles, followed by A addition cycles.
-        --   Total = 5 + A cycles.
+        -- MUL3 increments the counter.
+        -- MUL4 adds the original C.
+        -- Each multiplication iteration takes two clock cycles.
         ------------------------------------------------------------
 
         procedure run_multiply(
@@ -248,11 +236,8 @@ begin
             expected  : natural;
             test_name : string
         ) is
-
             variable cycles : integer;
-
         begin
-
             wait until falling_edge(clk);
 
             oper <= "011";
@@ -262,7 +247,7 @@ begin
             if unsigned(operand_a) = 0 then
                 cycles := 4;
             else
-                cycles := 5 + to_integer(unsigned(operand_a));
+                cycles := 4 + (2 * to_integer(unsigned(operand_a)));
             end if;
 
             for i in 1 to cycles loop
@@ -275,17 +260,16 @@ begin
             exec <= '0';
 
             tick;
-
         end procedure;
 
 
         ------------------------------------------------------------
-        -- Execute the composite operation.
+        -- Execute the composite operation
         --
         -- Current group configuration:
         -- (C - A + 5*A) NOR original_C
         --
-        -- Five additions are performed by the composite FSM.
+        -- Five additions are performed.
         -- Total execution time = 17 calculator clock cycles.
         ------------------------------------------------------------
 
@@ -295,7 +279,6 @@ begin
             test_name : string
         ) is
         begin
-
             wait until falling_edge(clk);
 
             oper <= "101";
@@ -312,7 +295,6 @@ begin
             exec <= '0';
 
             tick;
-
         end procedure;
 
 
@@ -346,7 +328,6 @@ begin
         send_bit('1');
         send_bit('1');
 
-        -- Allow the control FSM to recognise CODE_OK.
         tick;
 
         report "Valid access sequence transmitted";
@@ -365,8 +346,6 @@ begin
 
         report "TEST GROUP 2: INVALID ACCESS";
 
-        -- Reset the access detector and controller.
-        -- The datapath accumulator should retain its current value.
         reset_system;
 
         -- Invalid sequence: 101010
@@ -388,7 +367,6 @@ begin
             tick;
         end loop;
 
-        -- C must remain 10 because execution was not authorised.
         check_c(
             10,
             "INVALID ACCESS: operation must not execute"
@@ -516,9 +494,6 @@ begin
         );
 
         -- NOT (12 OR 12) = NOT 12 = 243
-        -- 12  = 00001100
-        -- NOT = 11110011 = 243
-
         run_simple(
             "100",
             "1100",
@@ -540,13 +515,9 @@ begin
             "Prepare composite: original C = 12"
         );
 
-        -- Current group configuration:
-        -- (C - A + 5*A) NOR original_C
-        --
         -- C = 12, A = 3
         -- 12 - 3 + (5 * 3) = 24
-        -- 24 NOR 12 = NOT (24 OR 12)
-        -- NOT 28 = 227
+        -- 24 NOR 12 = NOT 28 = 227
 
         run_composite(
             "0011",
@@ -570,7 +541,7 @@ begin
 
         -- 8-bit unsigned arithmetic:
         -- 3 - 5 = -2
-        -- -2 represented modulo 256 = 254
+        -- -2 modulo 256 = 254
 
         run_simple(
             "010",
@@ -593,10 +564,7 @@ begin
             "Prepare overflow: C = 15"
         );
 
-        -- Add 15 sixteen times:
-        -- Initial C = 15
-        -- Final C = 15 + (16 * 15) = 255
-
+        -- Add 15 sixteen times.
         for i in 1 to 16 loop
 
             run_simple(
@@ -608,15 +576,12 @@ begin
 
         end loop;
 
-        -- Now C = 255.
         check_c(
             255,
             "OVERFLOW PREPARATION: C = 255"
         );
 
-        -- 255 + 1 = 256.
-        -- In an 8-bit accumulator, the result wraps to zero.
-
+        -- 255 + 1 = 256, which wraps to zero in 8 bits.
         run_simple(
             "001",
             "0001",
@@ -630,22 +595,24 @@ begin
         ----------------------------------------------------------------
 
         report "========================================";
-        report "CALCULATOR TESTS FINISHED";
-        report "TOTAL PASSED: " & integer'image(tests_passed);
-        report "TOTAL FAILED: " & integer'image(tests_failed);
+        report "FINAL TEST SUMMARY";
+        report "PASSED: " & integer'image(tests_passed);
+        report "FAILED: " & integer'image(tests_failed);
         report "========================================";
 
-        if tests_failed = 0 then
+        -- Stop simulation if any test failed.
+        assert tests_failed = 0
+            report "TESTBENCH FAILURE: Some tests failed"
+            severity failure;
 
+        -- Detect if the testbench did not execute any checks.
+        assert tests_passed > 0
+            report "TESTBENCH ERROR: No tests were executed"
+            severity failure;
+
+        if tests_failed = 0 then
             report "ALL TESTS PASSED SUCCESSFULLY"
                 severity note;
-
-        else
-
-            assert false
-                report "SOME CALCULATOR TESTS FAILED"
-                severity failure;
-
         end if;
 
         done <= true;
