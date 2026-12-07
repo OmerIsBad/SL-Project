@@ -102,8 +102,10 @@ architecture Behavioral of main is
     COMPONENT data
     PORT(
         clk : IN std_logic;                         -- Clock signal
+        rst : IN std_logic;
         arith : IN std_logic;                       -- Select for arithmetic operation
-
+        
+      
         -- NEW: Selects subtraction instead of addition.
         sub : IN std_logic;
 
