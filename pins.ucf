@@ -36,5 +36,13 @@ NET "an1"       LOC = "M13" ;
 NET "an0"       LOC = "K14" ;
 
 # Timing constraints
-NET "clk" TNM_NET = "clk" ;
-TIMESPEC "TS_clk" = PERIOD "clk" 20 ns HIGH 50% ;
+# Manual pushbutton clock
+NET "clk" LOC = "M4";
+NET "clk" CLOCK_DEDICATED_ROUTE = FALSE;
+
+# 50 MHz oscillator for display refresh
+NET "clk_2" LOC = "B8";
+
+# Timing constraint for the 50 MHz oscillator
+NET "clk_2" TNM_NET = "clk_2";
+TIMESPEC "TS_clk_2" = PERIOD "clk_2" 20 ns HIGH 50%;

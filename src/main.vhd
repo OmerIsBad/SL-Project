@@ -207,7 +207,9 @@ begin
     -- Connects the data part to the top-level signals
     Inst_data: data PORT MAP(
         clk => clk,
+        rst => rst, -- Added Reset control
         arith => s_arith,
+        
 
         -- NEW: Receives subtraction and NOR controls from the controller.
         sub => s_sub,

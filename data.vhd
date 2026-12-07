@@ -7,6 +7,7 @@ use IEEE.NUMERIC_STD.ALL;
 entity data is
 Port (
     clk : in  std_logic;
+    rst : in  std_logic; -- System reset, active HIGH to clear registers when reset button is pressed 
     arith : in  std_logic;
 
     -- NEW FEATURE: Selects subtraction instead of addition.
@@ -108,11 +109,18 @@ s_logic <= not (s_data or s_C);
 
 
 -- Register s_counter
-process(clk)
+-- System reset clears the counter immediately.
+-- rst_counter is used internally by the Control FSM
+-- to initialise the counter for a new operation.
+process(clk, rst)
 begin
-    if clk'event and clk = '1' then
+    if rst = '1' then
+        s_counter <= "00000000";
+
+    elsif rising_edge(clk) then
         if rst_counter = '1' then
             s_counter <= "00000000";
+
         elsif inc_counter = '1' then
             s_counter <= s_counter + "00000001";
         end if;
@@ -121,9 +129,15 @@ end process;
 
 
 -- Register copy_of_C
-process(clk)
+-- Stores the original value of C for multiplication
+-- and the composite operation.
+-- System reset clears the saved value.
+process(clk, rst)
 begin
-    if clk'event and clk = '1' then
+    if rst = '1' then
+        copy_of_C <= "00000000";
+
+    elsif rising_edge(clk) then
         if copy_c = '1' then
             copy_of_C <= s_C;
         end if;
@@ -132,27 +146,34 @@ end process;
 
 
 -- Adder and Register s_C
-process(clk)
+-- Stores the calculator's current result.
+-- The system reset (rst) clears C immediately,
+-- independently of the clock.
+process(clk, rst)
 begin
-    if clk'event and clk = '1' then
+    if rst = '1' then
+        s_C <= "00000000";
+
+    elsif clk'event and clk = '1' then
         if load_c = '1' then
             if arith = '1' then
 
-                -- MODIFIED: Use the shared arithmetic result.
+                -- Use the shared arithmetic result.
                 -- Supports both addition and subtraction,
-                -- selected through the new sub control input.
+                -- selected through the sub control input.
                 s_C <= s_sum;
 
-            -- NEW FEATURE: Store the NOR result in C.
+            -- Store the NOR result in C.
             elsif logic_op = '1' then
                 s_C <= s_logic;
 
             else
-                -- ORIGINAL: Store the selected operand directly.
+                -- Store the selected operand directly.
                 s_C <= s_data;
             end if;
 
         elsif clear_c = '1' then
+            -- Clear C during operation initialisation.
             s_C <= "00000000";
         end if;
     end if;
