@@ -7,7 +7,9 @@ use IEEE.NUMERIC_STD.ALL;
 entity data is
 Port (
     clk : in  std_logic;
-    rst : in  std_logic; -- System reset, active HIGH to clear registers when reset button is pressed 
+    rst : in  std_logic; -- System reset, active HIGH to clear registers when reset button is pressed
+    step : in std_logic; -- Enables datapath updates on a calculator step
+
     arith : in  std_logic;
 
     -- NEW FEATURE: Selects subtraction instead of addition.
@@ -108,21 +110,33 @@ s_sum <= sum9(8 downto 1);
 s_logic <= not (s_data or s_C);
 
 
+------------------------------------------------------------
+-- REGISTER PROCESSES
+------------------------------------------------------------
+
 -- Register s_counter
 -- System reset clears the counter immediately.
 -- rst_counter is used internally by the Control FSM
 -- to initialise the counter for a new operation.
+--
+-- The counter uses the common internal clock.
+-- It changes only when the Control FSM advances through a step pulse.
+
 process(clk, rst)
 begin
     if rst = '1' then
         s_counter <= "00000000";
 
     elsif rising_edge(clk) then
-        if rst_counter = '1' then
-            s_counter <= "00000000";
+        if step = '1' then
 
-        elsif inc_counter = '1' then
-            s_counter <= s_counter + "00000001";
+            if rst_counter = '1' then
+                s_counter <= "00000000";
+
+            elsif inc_counter = '1' then
+                s_counter <= s_counter + "00000001";
+            end if;
+
         end if;
     end if;
 end process;
@@ -132,14 +146,21 @@ end process;
 -- Stores the original value of C for multiplication
 -- and the composite operation.
 -- System reset clears the saved value.
+--
+-- The saved value is updated only when a step pulse is received.
+
 process(clk, rst)
 begin
     if rst = '1' then
         copy_of_C <= "00000000";
 
     elsif rising_edge(clk) then
-        if copy_c = '1' then
-            copy_of_C <= s_C;
+        if step = '1' then
+
+            if copy_c = '1' then
+                copy_of_C <= s_C;
+            end if;
+
         end if;
     end if;
 end process;
@@ -149,32 +170,44 @@ end process;
 -- Stores the calculator's current result.
 -- The system reset (rst) clears C immediately,
 -- independently of the clock.
+--
+-- The register now uses the common internal clock.
+-- It updates only when a step pulse is received.
+--
+-- This ensures that the datapath and Control FSM
+-- advance together rather than the datapath updating
+-- continuously at the 50 MHz clock frequency.
+
 process(clk, rst)
 begin
     if rst = '1' then
         s_C <= "00000000";
 
-    elsif clk'event and clk = '1' then
-        if load_c = '1' then
-            if arith = '1' then
+    elsif rising_edge(clk) then
+        if step = '1' then
 
-                -- Use the shared arithmetic result.
-                -- Supports both addition and subtraction,
-                -- selected through the sub control input.
-                s_C <= s_sum;
+            if load_c = '1' then
+                if arith = '1' then
 
-            -- Store the NOR result in C.
-            elsif logic_op = '1' then
-                s_C <= s_logic;
+                    -- Use the shared arithmetic result.
+                    -- Supports both addition and subtraction,
+                    -- selected through the sub control input.
+                    s_C <= s_sum;
 
-            else
-                -- Store the selected operand directly.
-                s_C <= s_data;
+                -- Store the NOR result in C.
+                elsif logic_op = '1' then
+                    s_C <= s_logic;
+
+                else
+                    -- Store the selected operand directly.
+                    s_C <= s_data;
+                end if;
+
+            elsif clear_c = '1' then
+                -- Clear C during operation initialisation.
+                s_C <= "00000000";
             end if;
 
-        elsif clear_c = '1' then
-            -- Clear C during operation initialisation.
-            s_C <= "00000000";
         end if;
     end if;
 end process;
