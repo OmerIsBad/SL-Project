@@ -57,7 +57,7 @@
       "role": "sim"
     }
   ],
-  "constraints": "pins.ucf",
+  "constraints": "src/pins.ucf",
   "stimuli": {},
   "impl": {
     "optMode": "Speed",
