@@ -65,8 +65,6 @@
     "startupClk": "Cclk"
   },
   "excluded": [
-    "access_module.sch.json",
-    "main.sch.json"
   ],
   "preferredLanguage": "vhdl",
   "synthTool": "silinx"
