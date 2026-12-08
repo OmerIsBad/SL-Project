@@ -9,7 +9,7 @@
   },
   "board": "basys2",
   "top": "main",
-  "simTop": "tb_main_1",
+  "simTop": "tb_control",
   "files": [
     {
       "path": "src/control.vhd",
@@ -53,6 +53,11 @@
     },
     {
       "path": "sim/tb_main_1.vhd",
+      "lang": "vhdl",
+      "role": "sim"
+    },
+    {
+      "path": "sim/tb_control.vhd",
       "lang": "vhdl",
       "role": "sim"
     }

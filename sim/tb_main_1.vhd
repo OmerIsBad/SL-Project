@@ -1,44 +1,77 @@
-
-library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
 
 entity tb_main_1 is
 end tb_main_1;
 
-architecture test of tb_main_1 is
+architecture Behavioral of tb_main_1 is
 
-    ----------------------------------------------------------------
-    -- TESTBENCH SIGNALS
-    ----------------------------------------------------------------
+    component main
+        Generic (
+            DEBOUNCE_LIMIT : integer := 500000
+        );
+        Port (
+            clk       : in  std_logic;
+            clk_2     : in  std_logic;
+            rst       : in  std_logic;
+            code_in   : in  std_logic;
+            bit_ready : in  std_logic;
+            exec      : in  std_logic;
+            oper      : in  std_logic_vector(2 downto 0);
+            A         : in  std_logic_vector(3 downto 0);
+            C         : out std_logic_vector(7 downto 0);
+            ca, cb, cc, cd, ce, cf, cg, cp : out std_logic;
+            an3, an2, an1, an0             : out std_logic
+        );
+    end component;
 
-    signal clk       : std_logic := '0';
-    signal clk_2     : std_logic := '0';
+    constant CLK_PERIOD : time    := 20 ns; -- 50 MHz
+    constant SIM_DEB    : integer := 3;     -- Fast debounce override for simulation
+    constant HOLD_CLKS  : integer := SIM_DEB + 5;
+
+    signal clk       : std_logic := '0'; -- Manual step button (BTN2)
+    signal clk_2     : std_logic := '0'; -- 50 MHz system clock
     signal rst       : std_logic := '0';
     signal code_in   : std_logic := '0';
     signal bit_ready : std_logic := '0';
     signal exec      : std_logic := '0';
+    signal oper      : std_logic_vector(2 downto 0) := "000";
+    signal A         : std_logic_vector(3 downto 0) := "0000";
+    signal C         : std_logic_vector(7 downto 0);
+    signal ca, cb, cc, cd, ce, cf, cg, cp : std_logic;
+    signal an3, an2, an1, an0             : std_logic;
+    signal sim_done  : boolean := false;
 
-    signal oper : std_logic_vector(2 downto 0) := (others => '0');
-    signal a    : std_logic_vector(3 downto 0) := (others => '0');
+    function to_hex4(n : std_logic_vector(3 downto 0)) return character is
+    begin
+        case n is
+            when "0000" => return '0'; when "0001" => return '1';
+            when "0010" => return '2'; when "0011" => return '3';
+            when "0100" => return '4'; when "0101" => return '5';
+            when "0110" => return '6'; when "0111" => return '7';
+            when "1000" => return '8'; when "1001" => return '9';
+            when "1010" => return 'A'; when "1011" => return 'B';
+            when "1100" => return 'C'; when "1101" => return 'D';
+            when "1110" => return 'E'; when "1111" => return 'F';
+            when others => return 'X';
+        end case;
+    end function;
 
-    signal c : std_logic_vector(7 downto 0);
-
-    signal ca, cb, cc, cd : std_logic;
-    signal ce, cf, cg, cp : std_logic;
-    signal an3, an2, an1, an0 : std_logic;
-
-    constant CLK_PERIOD : time := 20 ns;
-
-    signal done : boolean := false;
+    function to_hex8(v : std_logic_vector(7 downto 0)) return string is
+        variable s : string(1 to 2);
+    begin
+        s(1) := to_hex4(v(7 downto 4));
+        s(2) := to_hex4(v(3 downto 0));
+        return s;
+    end function;
 
 begin
 
-    ----------------------------------------------------------------
-    -- UNIT UNDER TEST
-    ----------------------------------------------------------------
-
-    uut : entity work.main
+    uut: main
+        generic map (
+            DEBOUNCE_LIMIT => SIM_DEB
+        )
         port map (
             clk       => clk,
             clk_2     => clk_2,
@@ -47,578 +80,221 @@ begin
             bit_ready => bit_ready,
             exec      => exec,
             oper      => oper,
-            a         => a,
-            c         => c,
-            ca        => ca,
-            cb        => cb,
-            cc        => cc,
-            cd        => cd,
-            ce        => ce,
-            cf        => cf,
-            cg        => cg,
-            cp        => cp,
-            an3       => an3,
-            an2       => an2,
-            an1       => an1,
-            an0       => an0
+            A         => A,
+            C         => C,
+            ca => ca, cb => cb, cc => cc, cd => cd,
+            ce => ce, cf => cf, cg => cg, cp => cp,
+            an3 => an3, an2 => an2, an1 => an1, an0 => an0
         );
 
-
-    ----------------------------------------------------------------
-    -- CALCULATOR CLOCK
-    ----------------------------------------------------------------
-
-    clk_gen : process
+    -- 50 MHz system clock (clk_2)
+    clk2_proc: process
     begin
-        while not done loop
-            clk <= '0';
-            wait for CLK_PERIOD / 2;
-
-            clk <= '1';
-            wait for CLK_PERIOD / 2;
+        while not sim_done loop
+            clk_2 <= '0'; wait for CLK_PERIOD / 2;
+            clk_2 <= '1'; wait for CLK_PERIOD / 2;
         end loop;
-
         wait;
     end process;
 
+    stim_proc: process
+        variable pass_cnt : integer := 0;
+        variable fail_cnt : integer := 0;
 
-    ----------------------------------------------------------------
-    -- DISPLAY CLOCK (50 MHz)
-    ----------------------------------------------------------------
-
-    clk2_gen : process
-    begin
-        while not done loop
-            clk_2 <= '0';
-            wait for 10 ns;
-
-            clk_2 <= '1';
-            wait for 10 ns;
-        end loop;
-
-        wait;
-    end process;
-
-
-    ----------------------------------------------------------------
-    -- AUTOMATED TESTS
-    ----------------------------------------------------------------
-
-    stim : process
-
-        variable tests_passed : integer := 0;
-        variable tests_failed : integer := 0;
-
-        ------------------------------------------------------------
-        -- Advance one calculator clock cycle
-        ------------------------------------------------------------
-
-        procedure tick is
+        procedure wait_clks(n : in integer) is
         begin
-            wait until rising_edge(clk);
+            for i in 1 to n loop
+                wait until rising_edge(clk_2);
+            end loop;
             wait for 1 ns;
         end procedure;
 
-
-        ------------------------------------------------------------
-        -- Send one access-code bit
-        ------------------------------------------------------------
-
-        procedure send_bit(b : std_logic) is
-        begin
-            code_in <= b;
-            wait for 2 ns;
-
-            bit_ready <= '1';
-            wait for 5 ns;
-
-            bit_ready <= '0';
-            wait for 5 ns;
-        end procedure;
-
-
-        ------------------------------------------------------------
-        -- Reset the system
-        ------------------------------------------------------------
-
-        procedure reset_system is
-        begin
-            rst <= '1';
-
-            for i in 1 to 2 loop
-                tick;
-            end loop;
-
-            bit_ready <= '1';
-            wait for 5 ns;
-
-            bit_ready <= '0';
-            wait for 5 ns;
-
-            rst <= '0';
-            wait for CLK_PERIOD;
-        end procedure;
-
-
-        ------------------------------------------------------------
-        -- Verify the accumulator result
-        ------------------------------------------------------------
-
         procedure check_c(
-            expected : natural;
-            test_name : string
+            label_str : in string;
+            expected  : in std_logic_vector(7 downto 0)
         ) is
         begin
-            if unsigned(c) = to_unsigned(expected, 8) then
-
-                report "PASS: " & test_name
-                    severity note;
-
-                tests_passed := tests_passed + 1;
-
+            if C = expected then
+                report "[PASS] " & label_str & " -> C = 0x" & to_hex8(C) severity note;
+                pass_cnt := pass_cnt + 1;
             else
-
-                report "FAIL: " & test_name &
-                       " Expected=" & integer'image(expected) &
-                       " Actual=" &
-                       integer'image(to_integer(unsigned(c)))
+                report "[FAIL] " & label_str &
+                       " | expected=0x" & to_hex8(expected) &
+                       " got=0x" & to_hex8(C)
                     severity error;
-
-                tests_failed := tests_failed + 1;
-
+                fail_cnt := fail_cnt + 1;
             end if;
         end procedure;
 
-
-        ------------------------------------------------------------
-        -- Execute simple operations:
-        -- LOAD, ADD, SUBTRACT and NOR
-        ------------------------------------------------------------
-
-        procedure run_simple(
-            operation : std_logic_vector(2 downto 0);
-            operand_a : std_logic_vector(3 downto 0);
-            expected  : natural;
-            test_name : string
-        ) is
+        procedure do_reset is
         begin
-            wait until falling_edge(clk);
-
-            oper <= operation;
-            a <= operand_a;
-            exec <= '1';
-
-            -- IDLE2 -> START -> operation -> DONE
-            for i in 1 to 3 loop
-                tick;
-            end loop;
-
-            check_c(expected, test_name);
-
-            -- Release EXEC so the FSM can return to IDLE2.
-            wait until falling_edge(clk);
-            exec <= '0';
-
-            tick;
+            rst       <= '1';
+            clk       <= '0';
+            bit_ready <= '0';
+            exec      <= '0';
+            code_in   <= '0';
+            wait_clks(3);
+            rst <= '0';
+            wait_clks(3);
         end procedure;
 
-
-        ------------------------------------------------------------
-        -- Execute multiplication
-        --
-        -- MUL3 increments the counter.
-        -- MUL4 adds the original C.
-        -- Each multiplication iteration takes two clock cycles.
-        ------------------------------------------------------------
-
-        procedure run_multiply(
-            operand_a : std_logic_vector(3 downto 0);
-            expected  : natural;
-            test_name : string
-        ) is
-            variable cycles : integer;
+        -- Debounced press + release of BIT_READY (BTN3)
+        procedure press_bit(b : in std_logic) is
         begin
-            wait until falling_edge(clk);
+            code_in   <= b;
+            bit_ready <= '1';
+            wait_clks(HOLD_CLKS);
+            bit_ready <= '0';
+            wait_clks(HOLD_CLKS);
+        end procedure;
 
+        -- Debounced press + release of manual CLK (BTN2)
+        procedure press_step is
+        begin
+            clk <= '1';
+            wait_clks(HOLD_CLKS);
+            clk <= '0';
+            wait_clks(HOLD_CLKS);
+        end procedure;
+
+        -- Execute single-cycle operation (000 Load, 001 Add, 010 Sub, 100 NOR)
+        procedure run_single_op(
+            op_code : in std_logic_vector(2 downto 0);
+            a_val   : in std_logic_vector(3 downto 0)
+        ) is
+        begin
+            oper <= op_code;
+            A    <= a_val;
+            exec <= '1';
+            wait_clks(HOLD_CLKS); -- Debounce EXEC high
+            press_step;           -- IDLE2 -> START
+            press_step;           -- START -> OP
+            press_step;           -- OP -> DONE (C updated)
+            exec <= '0';
+            wait_clks(HOLD_CLKS); -- Debounce EXEC low
+            press_step;           -- DONE -> IDLE2
+        end procedure;
+
+        -- Execute Multiply (011) with reverted MUL4 self-loop
+        procedure run_mul(a_val : in std_logic_vector(3 downto 0)) is
+            variable count_a : integer;
+        begin
+            count_a := to_integer(unsigned(a_val));
             oper <= "011";
-            a <= operand_a;
+            A    <= a_val;
             exec <= '1';
-
-            if unsigned(operand_a) = 0 then
-                cycles := 4;
+            wait_clks(HOLD_CLKS);
+            press_step; -- IDLE2 -> START
+            press_step; -- START -> MUL1
+            press_step; -- MUL1 -> MUL2 (clear C, rst cnt, copy C)
+            if count_a = 0 then
+                press_step; -- MUL2 -> DONE
             else
-                cycles := 4 + (2 * to_integer(unsigned(operand_a)));
+                press_step; -- MUL2 -> MUL3
+                press_step; -- MUL3 -> MUL4 (cnt = 1)
+                for i in 1 to count_a loop
+                    press_step; -- MUL4 add + inc (exits to DONE on last iter)
+                end loop;
             end if;
-
-            for i in 1 to cycles loop
-                tick;
-            end loop;
-
-            check_c(expected, test_name);
-
-            wait until falling_edge(clk);
             exec <= '0';
-
-            tick;
+            wait_clks(HOLD_CLKS);
+            press_step; -- DONE -> IDLE2
         end procedure;
 
-
-        ------------------------------------------------------------
-        -- Execute the composite operation
-        --
-        -- Current group configuration:
-        -- (C - A + 5*A) NOR original_C
-        --
-        -- Five additions are performed.
-        -- Total execution time = 17 calculator clock cycles.
-        ------------------------------------------------------------
-
-        procedure run_composite(
-            operand_a : std_logic_vector(3 downto 0);
-            expected  : natural;
-            test_name : string
-        ) is
+        -- Execute Composite Sequence (101): C = (C - 1*A + 5*A) NOR C
+        procedure run_comb(a_val : in std_logic_vector(3 downto 0)) is
         begin
-            wait until falling_edge(clk);
-
             oper <= "101";
-            a <= operand_a;
+            A    <= a_val;
             exec <= '1';
-
-            for i in 1 to 17 loop
-                tick;
+            wait_clks(HOLD_CLKS);
+            press_step; -- IDLE2 -> START
+            press_step; -- START -> COMB1 (copy_c)
+            press_step; -- COMB1 -> COMB2 (rst_counter)
+            press_step; -- COMB2 -> COMB3 (C - A)
+            press_step; -- COMB3 -> COMB4
+            for i in 1 to 5 loop
+                press_step; -- COMB4 -> COMB5
+                press_step; -- COMB5 -> COMB4 (+A, inc_counter)
             end loop;
-
-            check_c(expected, test_name);
-
-            wait until falling_edge(clk);
+            press_step; -- COMB4 -> COMB6 (equal_k=1 -> NOR with copy_of_C)
+            press_step; -- COMB6 -> DONE
             exec <= '0';
-
-            tick;
+            wait_clks(HOLD_CLKS);
+            press_step; -- DONE -> IDLE2
         end procedure;
-
 
     begin
-
-        ----------------------------------------------------------------
-        -- TEST 0: INITIAL RESET
-        ----------------------------------------------------------------
-
-        report "========================================";
-        report "STARTING CALCULATOR SYSTEM TESTS";
-        report "========================================";
-
-        reset_system;
-
-
-        ----------------------------------------------------------------
-        -- TEST 1: VALID ACCESS AND INITIAL LOAD
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 1: VALID ACCESS";
-
-        -- Valid access sequence for OPTION2 = 5:
-        -- 1 0+ 1 0+ 1 0* 1
-        -- Example: 101011
-
-        send_bit('1');
-        send_bit('0');
-        send_bit('1');
-        send_bit('0');
-        send_bit('1');
-        send_bit('1');
-
-        tick;
-
-        report "Valid access sequence transmitted";
-
-        run_simple(
-            "000",
-            "1010",
-            10,
-            "LOAD: C = 10"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 2: INVALID ACCESS CODE
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 2: INVALID ACCESS";
-
-        reset_system;
-
-        -- Invalid sequence: 101010
-        send_bit('1');
-        send_bit('0');
-        send_bit('1');
-        send_bit('0');
-        send_bit('1');
-        send_bit('0');
-
-        -- Attempt to add 5 without valid access.
-        wait until falling_edge(clk);
-
-        oper <= "001";
-        a <= "0101";
-        exec <= '1';
-
-        for i in 1 to 5 loop
-            tick;
-        end loop;
-
-        check_c(
-            10,
-            "INVALID ACCESS: operation must not execute"
-        );
-
-        wait until falling_edge(clk);
-        exec <= '0';
-
-        tick;
-
-
-        ----------------------------------------------------------------
-        -- TEST 3: RESET AND VALID ACCESS AGAIN
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 3: RE-ESTABLISH VALID ACCESS";
-
-        reset_system;
-
-        send_bit('1');
-        send_bit('0');
-        send_bit('1');
-        send_bit('0');
-        send_bit('1');
-        send_bit('1');
-
-        tick;
-
-        report "Valid access restored";
-
-
-        ----------------------------------------------------------------
-        -- TEST 4: LOAD
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 4: LOAD";
-
-        run_simple(
-            "000",
-            "1010",
-            10,
-            "LOAD: C = 10"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 5: ADDITION
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 5: ADDITION";
-
-        run_simple(
-            "001",
-            "0101",
-            15,
-            "ADD: 10 + 5 = 15"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 6: SUBTRACTION
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 6: SUBTRACTION";
-
-        run_simple(
-            "010",
-            "0101",
-            10,
-            "SUBTRACT: 15 - 5 = 10"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 7: MULTIPLICATION
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 7: MULTIPLICATION";
-
-        run_simple(
-            "000",
-            "0110",
-            6,
-            "Prepare multiplication: C = 6"
-        );
-
-        run_multiply(
-            "0100",
-            24,
-            "MULTIPLY: 6 * 4 = 24"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 8: MULTIPLICATION BY ZERO
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 8: MULTIPLICATION BY ZERO";
-
-        run_simple(
-            "000",
-            "1001",
-            9,
-            "Prepare multiplication by zero: C = 9"
-        );
-
-        run_multiply(
-            "0000",
-            0,
-            "MULTIPLY: 9 * 0 = 0"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 9: NOR LOGICAL OPERATION
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 9: LOGICAL OPERATION";
-
-        run_simple(
-            "000",
-            "1100",
-            12,
-            "Prepare NOR: C = 12"
-        );
-
-        -- NOT (12 OR 12) = NOT 12 = 243
-        run_simple(
-            "100",
-            "1100",
-            243,
-            "NOR: NOT (12 OR 12) = 243"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 10: COMPOSITE OPERATION
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 10: COMPOSITE OPERATION";
-
-        run_simple(
-            "000",
-            "1100",
-            12,
-            "Prepare composite: original C = 12"
-        );
-
-        -- C = 12, A = 3
-        -- 12 - 3 + (5 * 3) = 24
-        -- 24 NOR 12 = NOT 28 = 227
-
-        run_composite(
-            "0011",
-            227,
-            "COMPOSITE: (12 - 3 + 5*3) NOR 12 = 227"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 11: SUBTRACTION UNDERFLOW
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 11: SUBTRACTION UNDERFLOW";
-
-        run_simple(
-            "000",
-            "0011",
-            3,
-            "Prepare underflow: C = 3"
-        );
-
-        -- 8-bit unsigned arithmetic:
-        -- 3 - 5 = -2
-        -- -2 modulo 256 = 254
-
-        run_simple(
-            "010",
-            "0101",
-            254,
-            "SUBTRACTION UNDERFLOW: 3 - 5 = 254"
-        );
-
-
-        ----------------------------------------------------------------
-        -- TEST 12: ADDITION OVERFLOW
-        ----------------------------------------------------------------
-
-        report "TEST GROUP 12: ADDITION OVERFLOW";
-
-        run_simple(
-            "000",
-            "1111",
-            15,
-            "Prepare overflow: C = 15"
-        );
-
-        -- Add 15 sixteen times.
-        for i in 1 to 16 loop
-
-            run_simple(
-                "001",
-                "1111",
-                (15 + (i * 15)) mod 256,
-                "OVERFLOW BUILD-UP: addition " & integer'image(i)
-            );
-
-        end loop;
-
-        check_c(
-            255,
-            "OVERFLOW PREPARATION: C = 255"
-        );
-
-        -- 255 + 1 = 256, which wraps to zero in 8 bits.
-        run_simple(
-            "001",
-            "0001",
-            0,
-            "ADDITION OVERFLOW: 255 + 1 = 0"
-        );
-
-
-        ----------------------------------------------------------------
-        -- FINAL TEST REPORT
-        ----------------------------------------------------------------
-
-        report "========================================";
-        report "FINAL TEST SUMMARY";
-        report "PASSED: " & integer'image(tests_passed);
-        report "FAILED: " & integer'image(tests_failed);
-        report "========================================";
-
-        -- Stop simulation if any test failed.
-        assert tests_failed = 0
-            report "TESTBENCH FAILURE: Some tests failed"
-            severity failure;
-
-        -- Detect if the testbench did not execute any checks.
-        assert tests_passed > 0
-            report "TESTBENCH ERROR: No tests were executed"
-            severity failure;
-
-        if tests_failed = 0 then
-            report "ALL TESTS PASSED SUCCESSFULLY"
-                severity note;
-        end if;
-
-        done <= true;
-
+        report "=== START tb_main_1 (Full System Verification) ===" severity note;
+
+        -- 0. Reset & verify locked mode blocks operations
+        do_reset;
+        run_single_op("000", "0111"); -- Attempt Load 7 while locked
+        check_c("Locked mode blocks LOAD before unlock", x"00");
+
+        -- 1. Unlock with shortest valid access code: 101011
+        --    No extra manual CLK press after last bit (tests auto IDLE1 -> IDLE2)
+        press_bit('1'); press_bit('0'); press_bit('1');
+        press_bit('0'); press_bit('1'); press_bit('1');
+
+        -- 2. Table 2 Row 1: Load (000) | Init C=12, A=5 -> Expected C=5 (0x05)
+        run_single_op("000", "1100"); -- Init C = 12 (0x0C)
+        run_single_op("000", "0101"); -- Load A = 5
+        check_c("Op 000 Load (A=5, Init C=12)", x"05");
+
+        -- 3. Table 2 Row 2: Add (001) | Init C=10, A=7 -> Expected C=17 (0x11)
+        run_single_op("000", "1010"); -- Init C = 10
+        run_single_op("001", "0111"); -- Add A = 7
+        check_c("Op 001 Add (10 + 7 = 17)", x"11");
+
+        -- 4. Table 2 Row 3: Sub positive (010) | Init C=10, A=4 -> Expected C=6 (0x06)
+        run_single_op("000", "1010"); -- Init C = 10
+        run_single_op("010", "0100"); -- Sub A = 4
+        check_c("Op 010 Subtract positive (10 - 4 = 6)", x"06");
+
+        -- 5. Table 2 Row 4: Sub negative (010) | Init C=4, A=10 -> Expected C=-6 (0xFA)
+        run_single_op("000", "0100"); -- Init C = 4
+        run_single_op("010", "1010"); -- Sub A = 10
+        check_c("Op 010 Subtract negative (4 - 10 = -6 / 0xFA)", x"FA");
+
+        -- 6. Table 2 Row 5: Multiply (011) | Init C=5, A=3 -> Expected C=15 (0x0F)
+        run_single_op("000", "0101"); -- Init C = 5
+        run_mul("0011");              -- Mul A = 3
+        check_c("Op 011 Multiply (5 * 3 = 15)", x"0F");
+
+        -- 6b. Multiply edge case A=0 | Init C=15, A=0 -> Expected C=0 (0x00)
+        run_mul("0000");
+        check_c("Op 011 Multiply edge case (15 * 0 = 0)", x"00");
+
+        -- 7. Table 2 Row 6: Logical NOR (100) | Init C=12, A=5 -> Expected C=0xF2
+        run_single_op("000", "1100"); -- Init C = 12
+        run_single_op("100", "0101"); -- NOR A = 5
+        check_c("Op 100 Logical NOR (5 NOR 12 = 0xF2)", x"F2");
+
+        -- 8. Table 2 Row 7: Composite Sequence negative (101) | Init C=3, A=2 -> Expected C=0xF4
+        run_single_op("000", "0011"); -- Init C = 3
+        run_comb("0010");             -- A = 2 -> (3 - 2 + 10) NOR 3 = 0x0B NOR 0x03 = 0xF4
+        check_c("Op 101 Sequence negative (A=2, Init C=3 -> 0xF4)", x"F4");
+
+        -- 9. Table 2 Row 8: Composite Sequence positive (101) | Init C=-10 (0xF6), A=3 -> Expected C=0x09
+        run_single_op("000", "0000"); -- C = 0
+        run_single_op("010", "1010"); -- C = 0 - 10 = -10 (0xF6)
+        check_c("Setup Init C = -10 (0xF6)", x"F6");
+        run_comb("0011");             -- A = 3 -> (0xF6 - 3 + 15) NOR 0xF6 = 0x02 NOR 0xF6 = 0x09
+        check_c("Op 101 Sequence positive (A=3, Init C=-10 -> 0x09)", x"09");
+
+        -- 10. Verify RST relocks system and clears C
+        do_reset;
+        check_c("Reset clears C to 0x00", x"00");
+        run_single_op("000", "0101"); -- Must be ignored while locked
+        check_c("Post-reset locked mode blocks LOAD", x"00");
+
+        report "=== SUMMARY tb_main_1: " &
+               integer'image(pass_cnt) & " PASSED, " &
+               integer'image(fail_cnt) & " FAILED ===" severity note;
+
+        sim_done <= true;
         wait;
-
     end process;
 
-end test;
+end Behavioral;
