@@ -12,22 +12,22 @@
   "simTop": "tb_main_1",
   "files": [
     {
-      "path": "control.vhd",
+      "path": "src/control.vhd",
       "lang": "vhdl",
       "role": "design"
     },
     {
-      "path": "data.vhd",
+      "path": "src/data.vhd",
       "lang": "vhdl",
       "role": "design"
     },
     {
-      "path": "disp_basys2_SL.vhd",
+      "path": "src/disp_basys2_SL.vhd",
       "lang": "vhdl",
       "role": "design"
     },
     {
-      "path": "tb01_main.vhd",
+      "path": "sim/tb01_main.vhd",
       "lang": "vhdl",
       "role": "sim"
     },

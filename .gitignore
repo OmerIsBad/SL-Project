@@ -12,4 +12,9 @@ isim/
 *.xdl
 *.xdlrc
 *.wdb
+*.xmsgs
+*.cmd
+*.prj
+*.log
 .DS_Store
+
