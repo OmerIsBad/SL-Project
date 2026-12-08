@@ -64,8 +64,7 @@
     "optLevel": 1,
     "startupClk": "Cclk"
   },
-  "excluded": [
-  ],
   "preferredLanguage": "vhdl",
-  "synthTool": "silinx"
+  "synthTool": "silinx",
+  "id": "ddcf7417-dd25-4ded-b282-bfe723346258"
 }

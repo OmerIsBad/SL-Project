@@ -186,16 +186,13 @@ begin
 
         -- Add A to accumulator
         when MUL4 =>
-            -- inc_counter <= '1'; --Shouldn't inc twice in mul3 and mul4
+            if equal = '1' then
+                next_state <= DONE;
+            end if;
+            inc_counter <= '1';
             sel_copy_of_C <= '1';
             arith <= '1';
             load_c <= '1';
-
-            if equal = '1' then
-                next_state <= DONE;
-            else
-                next_state <= MUL3;
-            end if;
 
 
         -- Composite operation:
