@@ -4,6 +4,9 @@ use IEEE.STD_LOGIC_1164.ALL;
 
 -- Entity declaration: top-level module
 entity main is
+Generic (
+        DEBOUNCE_LIMIT : integer := 500000
+);
 Port (
     clk : in std_logic;                 -- Physical manual clock button (BTN2)
 
@@ -70,8 +73,6 @@ architecture Behavioral of main is
     -- At 50 MHz:
     -- 1 clock cycle = 20 ns
     -- 500,000 cycles = 10 ms
-
-    constant DEBOUNCE_LIMIT : integer := 500000;
 
 
     -- BIT_READY synchronisation and debounce signals.
