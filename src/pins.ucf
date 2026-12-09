@@ -7,13 +7,16 @@ NET "rst"       LOC = "G12" ;
 NET "code_in"   LOC = "N3" ;
 NET "bit_ready" LOC = "A7" ;
 NET "exec"      LOC = "C11" ;
+
 NET "oper<0>"   LOC = "G3" ;
 NET "oper<1>"   LOC = "F3" ;
 NET "oper<2>"   LOC = "E2" ;
+
 NET "a<0>"      LOC = "P11" ;
 NET "a<1>"      LOC = "L3" ;
 NET "a<2>"      LOC = "K3" ;
 NET "a<3>"      LOC = "B4" ;
+
 NET "c<0>"      LOC = "M5" ;
 NET "c<1>"      LOC = "M11" ;
 NET "c<2>"      LOC = "P7" ;
@@ -22,6 +25,7 @@ NET "c<4>"      LOC = "N5" ;
 NET "c<5>"      LOC = "N4" ;
 NET "c<6>"      LOC = "P4" ;
 NET "c<7>"      LOC = "G1" ;
+
 NET "ca"        LOC = "L14" ;
 NET "cb"        LOC = "H12" ;
 NET "cc"        LOC = "N14" ;
@@ -30,10 +34,13 @@ NET "ce"        LOC = "P12" ;
 NET "cf"        LOC = "L13" ;
 NET "cg"        LOC = "M12" ;
 NET "cp"        LOC = "N13" ;
-NET "an3"       LOC = "F12" ;
-NET "an2"       LOC = "J12" ;
-NET "an1"       LOC = "M13" ;
-NET "an0"       LOC = "K14" ;
+
+# Corrected Basys2 7-segment anodes (left to right: AN3 -> AN0)
+NET "an3"       LOC = "K14" ;
+NET "an2"       LOC = "M13" ;
+NET "an1"       LOC = "J12" ;
+NET "an0"       LOC = "F12" ;
+
 
 # Timing constraints
 # Manual pushbutton clock
